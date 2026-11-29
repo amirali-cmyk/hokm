@@ -1,6 +1,12 @@
 /* ═══════════════════════════════════════════════════════════
-   🧩 HOKM PRO v6.1.1 — components.css
-   دکمه، کارت، پنل، مودال، فرم، Toast، و همه کامپوننت‌ها
+   🧩 HOKM PRO v7.0.0 — components.css
+   دکمه، کارت، پنل، مودال، فرم، Toast، Bracket تورنمنت
+   
+   🆕 تغییرات v7.0.0:
+   - اضافه شدن استایل‌های Bracket تورنمنت
+   - اضافه شدن کارت‌های Match (VS)
+   - اضافه شدن حالت‌های Empty / Registration / Finished
+   - اضافه شدن جدول Bracket
    ═══════════════════════════════════════════════════════════ */
 
 /* ═══════════════════════════════════════════
@@ -276,7 +282,7 @@
 }
 
 /* ═══════════════════════════════════════════
-   ۲. کارت بازی (Card Face) — 🎴 طرح ساده
+   ۲. کارت بازی (Card Face)
    ═══════════════════════════════════════════ */
 
 .card-face {
@@ -352,7 +358,6 @@
   line-height: 1;
 }
 
-/* ═══ پنهان کردن علامت کوچک کنار اعداد ═══ */
 .card-face .card-suit-small {
   display: none !important;
 }
@@ -874,7 +879,7 @@
 .scroll-x::-webkit-scrollbar { display: none; }
 
 /* ═══════════════════════════════════════════
-   ۲۷. 🆕 بخش کد اتاق (Online Room Code)
+   ۲۷. کد اتاق (Online Room Code)
    ═══════════════════════════════════════════ */
 .room-code-container {
   text-align: center;
@@ -927,7 +932,6 @@
   }
 }
 
-/* ─── لیست بازیکنان اتاق ─── */
 .room-players-list {
   display: flex;
   flex-direction: column;
@@ -983,7 +987,6 @@
   color: var(--color-warning);
 }
 
-/* ─── دکمه کپی کد اتاق ─── */
 .btn-copy-room-code {
   display: inline-flex;
   align-items: center;
@@ -1013,7 +1016,6 @@
   color: #fff;
 }
 
-/* ─── فرم ورود به اتاق ─── */
 .join-room-form {
   display: flex;
   gap: 10px;
@@ -1036,4 +1038,346 @@
   min-height: 52px;
   font-size: 15px;
   font-weight: 700;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   🆕 ۲۸. تورنمنت (Tournament) — v7.0.0
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── کارت اصلی تورنمنت ─── */
+.tournament-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+  transition: all var(--t-normal) var(--ease-out);
+}
+
+.tournament-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent-grad);
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.tournament-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg), 0 0 30px var(--accent-glow);
+}
+
+/* ─── هدر تورنمنت ─── */
+.tournament-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.tournament-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-text-on);
+  background: var(--accent-grad);
+  border-radius: var(--radius-full);
+  box-shadow: 0 4px 14px var(--accent-glow);
+}
+
+.tournament-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ─── جایزه‌ها ─── */
+.tournament-prizes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tournament-prizes li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  transition: all var(--t-fast) var(--ease-out);
+}
+
+.tournament-prizes li:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateX(-2px);
+}
+
+/* ─── شمارش معکوس ─── */
+#tournamentCountdown {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--t-normal) var(--ease-out);
+}
+
+/* ─── دکمه‌های تورنمنت ─── */
+.btn-tournament-play {
+  margin-top: var(--space-4);
+  animation: tournamentPulse 2s ease-in-out infinite;
+}
+
+@keyframes tournamentPulse {
+  0%, 100% {
+    box-shadow: 0 6px 20px var(--accent-glow);
+  }
+  50% {
+    box-shadow: 0 10px 40px var(--accent-glow), 0 0 60px var(--accent-glow);
+  }
+}
+
+/* ─── کارت VS (مسابقه فعلی) ─── */
+.tournament-my-match {
+  background: linear-gradient(135deg, var(--bg-elevated), var(--bg-secondary));
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  margin: var(--space-4) 0;
+  box-shadow: 0 0 30px var(--accent-glow);
+  position: relative;
+  overflow: hidden;
+}
+
+.tournament-my-match::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, var(--accent-soft), transparent 70%);
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.match-vs {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--space-3);
+  position: relative;
+  z-index: 1;
+}
+
+.match-player {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-avatar {
+  font-size: 48px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
+  transition: transform var(--t-normal) var(--ease-bounce);
+}
+
+.match-player.me .match-avatar {
+  filter: drop-shadow(0 4px 12px rgba(6, 214, 160, 0.5));
+}
+
+.match-player.opponent .match-avatar {
+  filter: drop-shadow(0 4px 12px rgba(239, 71, 111, 0.5));
+}
+
+.tournament-my-match:hover .match-player.me .match-avatar {
+  transform: translateX(6px) scale(1.1);
+}
+
+.tournament-my-match:hover .match-player.opponent .match-avatar {
+  transform: translateX(-6px) scale(1.1);
+}
+
+.match-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.match-elo {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-num);
+}
+
+.match-vs-text {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--accent);
+  font-family: var(--font-num);
+  text-shadow: 0 0 20px var(--accent-glow);
+  animation: vsPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes vsPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.15); opacity: 0.85; }
+}
+
+/* ─── در انتظار ─── */
+.tournament-waiting {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  margin: var(--space-4) 0;
+}
+
+/* ─── جدول Bracket ─── */
+.bracket-display {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.bracket-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bracket-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+  padding: var(--space-2);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-2);
+}
+
+.bracket-match {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all var(--t-fast) var(--ease-out);
+}
+
+.bracket-match:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px var(--accent-glow);
+}
+
+.bracket-match.played {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bracket-match.pending {
+  opacity: 0.7;
+}
+
+.bracket-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-size: 11px;
+  border-radius: var(--radius-xs);
+  transition: all var(--t-fast) var(--ease-out);
+}
+
+.bracket-player.winner {
+  background: var(--accent-soft);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.bp-avatar {
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.bp-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.bp-score {
+  font-family: var(--font-num);
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 16px;
+  text-align: center;
+}
+
+.bracket-player.winner .bp-score {
+  color: var(--accent);
+}
+
+/* ─── Empty state تورنمنت ─── */
+.tournament-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.tournament-empty p {
+  font-size: 15px;
+  margin: 0;
+}
+
+/* ─── Responsive تورنمنت ─── */
+@media (max-width: 640px) {
+  .bracket-display {
+    grid-template-columns: 1fr;
+  }
+  
+  .match-avatar {
+    font-size: 36px;
+  }
+  
+  .match-vs-text {
+    font-size: 20px;
+  }
+  
+  .tournament-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
