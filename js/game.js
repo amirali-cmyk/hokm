@@ -1,14 +1,14 @@
 /* ═══════════════════════════════════════════════════════════
-   🎮 HOKM PRO v6.3.1 — game.js
-   نسخه اصلاح‌شده: رفع باگ‌های توزیع کارت، تایمر و حکم‌خوانی
+   🎮 HOKM PRO v7.0.0 — game.js
+   قلب بازی: منطق کامل + پشتیبانی تورنمنت
    
-   🐛 تغییرات v6.3.1:
-   ✅ رفع کارت‌های تکراری (race condition در _pendingDeck)
-   ✅ رفع توزیع ناقص (چک cardsLeft قبل از توزیع)
-   ✅ رفع نمایش نشدن Toast (try/catch)
-   ✅ رفع رعایت نشدن ۸ ثانیه و ۵ ثانیه (delay مستقل)
-   ✅ چک نهایی اندازه دست‌ها (۱۳ کارت)
-   ✅ await درست در _autoSelectHokm
+   🐛 تغییرات v7.0.0:
+   ✅ رفع کارت‌های تکراری (v6.3.1)
+   ✅ رفع توزیع ناقص (v6.3.1)
+   ✅ رفع Toast (v6.3.1)
+   ✅ رفع تایمر ۸ و ۵ ثانیه (v6.3.1)
+   🆕 پشتیبانی حالت تورنمنت (mode: 'tournament')
+   🆕 اطلاع‌رسانی نتیجه به HokmTournament
    ═══════════════════════════════════════════════════════════ */
 
 (function (global) {
@@ -89,7 +89,11 @@
     turnCount: 0,
     _pendingDeck: null,
     _pendingDeckIndex: 0,
-    _hokmSetInProgress: false   // 🔒 قفل برای جلوگیری از double-call
+    _hokmSetInProgress: false,
+
+    // 🆕 فیلدهای تورنمنت
+    mode: 'normal',           // 'normal' | 'tournament'
+    tournamentMatch: null     // { matchId, round, opponentName, opponentAvatar, opponentElo }
   };
 
   /* ─────────────────────────────────────────────
@@ -122,7 +126,7 @@
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  // 🛡️ نمایش Toast به‌صورت امن (بدون throw)
+  // 🛡️ Toast امن (بدون throw)
   function _safeToast(title, message, type, duration) {
     try {
       if (_ui() && typeof _ui().showToast === 'function') {
@@ -171,8 +175,13 @@
     const profile = _profile()?.get() || { name: 'تو', avatar: '😎' };
     const teams = _assignTeams(count);
 
+    // 🆕 اگه تورنمنت بود، اسم حریف از tournamentMatch
+    const tMatch = state.tournamentMatch;
     const aiConfigs = [
-      { name: 'P1', avatar: '🤖' },
+      {
+        name: tMatch?.opponentName || 'P1',
+        avatar: tMatch?.opponentAvatar || '🤖'
+      },
       { name: 'هم‌تیمی', avatar: '🤝' },
       { name: 'P2', avatar: '🤖' }
     ];
@@ -259,7 +268,6 @@
   async function _setHokm(suit, callerIdx) {
     if (!SUIT_LIST.includes(suit)) return;
 
-    // 🔒 جلوگیری از double-call
     if (state._hokmSetInProgress) {
       console.warn('⚠️ حکم قبلاً در حال تنظیم است');
       return;
@@ -277,7 +285,6 @@
         _ui().updateHokmDisplay(suit);
       }
 
-      // 🎯 توزیع ۴+۴ کارت باقی‌مونده
       await _dealRemainingCards();
 
       await _delay(1200);
@@ -288,21 +295,19 @@
   }
 
   /* ═══════════════════════════════════════════════════════════
-     🎯 توزیع ۴+۴ کارت باقی‌مونده (بعد از حکم) — v6.3.1
+     🎯 توزیع ۴+۴ کارت (بعد از حکم) — v6.3.1
      ═══════════════════════════════════════════════════════════ */
   async function _dealRemainingCards() {
-    // 🛡️ چک اولیه
     if (!state._pendingDeck) {
-      console.error('❌ خطا: _pendingDeck خالی است! توزیع لغو شد.');
+      console.error('❌ خطا: _pendingDeck خالی است!');
       return;
     }
 
     const deck = state._pendingDeck;
     let idx = state._pendingDeckIndex;
 
-    // 🛡️ چک تعداد کارت‌های باقی‌مانده
     const cardsLeft = deck.length - idx;
-    const expectedCards = state.playerCount * 8;   // ۸ کارت به هر نفر (۴+۴)
+    const expectedCards = state.playerCount * 8;
 
     console.log(
       `%c🎴 کارت‌های باقی‌مانده: ${cardsLeft} (انتظار: ${expectedCards})`,
@@ -310,15 +315,12 @@
     );
 
     if (cardsLeft < expectedCards) {
-      console.error(`❌ خطا: کارت کافی نیست! ${cardsLeft} < ${expectedCards}`);
+      console.error(`❌ کارت کافی نیست! ${cardsLeft} < ${expectedCards}`);
       return;
     }
 
-    // ═══════════════════════════════════════════
-    // مرحله ۴: توزیع ۴ کارت اول (بعد از حکم)
-    // ═══════════════════════════════════════════
+    // مرحله ۴: ۴ کارت اول
     console.log('%c🎴 مرحله ۴: توزیع ۴ کارت اول...', 'color: #ffd60a; font-weight: bold;');
-
     for (let round = 0; round < 4; round++) {
       for (let p = 0; p < state.playerCount; p++) {
         if (idx < deck.length) {
@@ -328,7 +330,6 @@
     }
 
     _sortHand(state.players[0]);
-
     _emit('cards:dealt', {
       hands: state.players.map(p => p.hand.slice()),
       players: state.players,
@@ -336,13 +337,10 @@
     });
 
     if (_audio()) _audio().play('deal');
-    await _delay(800);   // مکث ۰.۸ ثانیه‌ای
+    await _delay(800);
 
-    // ═══════════════════════════════════════════
-    // مرحله ۵: توزیع ۴ کارت آخر
-    // ═══════════════════════════════════════════
+    // مرحله ۵: ۴ کارت آخر
     console.log('%c🎴 مرحله ۵: توزیع ۴ کارت آخر...', 'color: #ffd60a; font-weight: bold;');
-
     for (let round = 0; round < 4; round++) {
       for (let p = 0; p < state.playerCount; p++) {
         if (idx < deck.length) {
@@ -352,7 +350,6 @@
     }
 
     _sortHand(state.players[0]);
-
     _emit('cards:dealt', {
       hands: state.players.map(p => p.hand.slice()),
       players: state.players,
@@ -362,13 +359,10 @@
     if (_audio()) _audio().play('deal');
     await _delay(800);
 
-    // ═══════════════════════════════════════════
-    // پاک‌سازی + تأیید نهایی
-    // ═══════════════════════════════════════════
+    // پاک‌سازی + چک نهایی
     state._pendingDeck = null;
     state._pendingDeckIndex = idx;
 
-    // ✅ چک نهایی: هر بازیکن باید ۱۳ کارت داشته باشه
     const handSizes = state.players.map(p => p.hand.length);
     const allCorrect = handSizes.every(size => size === 13);
     const totalCards = handSizes.reduce((a, b) => a + b, 0);
@@ -379,14 +373,12 @@
     if (!allCorrect || totalCards !== 52) {
       console.error('❌ خطا در توزیع!', { handSizes, totalCards });
     } else {
-      console.log('%c✅ توزیع کامل شد — هر بازیکن ۱۳ کارت، مجموع ۵۲ کارت', 'color: #06d6a0; font-weight: bold;');
+      console.log('%c✅ توزیع کامل — هر بازیکن ۱۳ کارت', 'color: #06d6a0; font-weight: bold;');
     }
 
-    // ═══════════════════════════════════════════
-    // 🎯 ۵ ثانیه توقف برای دیدن کارت‌ها
-    // ═══════════════════════════════════════════
+    // ۵ ثانیه توقف
     _safeToast('👀 ۵ ثانیه...', 'کارت‌هات رو ببین', 'info', 5000);
-    await _delay(5000);   // ← حتماً اجرا می‌شه (safeToast throw نمی‌کنه)
+    await _delay(5000);
   }
 
   /* ─────────────────────────────────────────────
@@ -409,7 +401,7 @@
   }
 
   /* ═══════════════════════════════════════════════════════════
-     🎯 قانون طلایی: پیروی از خال
+     قانون پیروی از خال
      ═══════════════════════════════════════════════════════════ */
   function _getValidCards(playerIdx) {
     const player = state.players[playerIdx];
@@ -659,9 +651,9 @@
     _startTurn();
   }
 
-  /* ─────────────────────────────────────────────
-     پایان بازی
-     ───────────────────────────────────────────── */
+  /* ═══════════════════════════════════════════════════════════
+     پایان بازی — v7.0.0 با پشتیبانی تورنمنت
+     ═══════════════════════════════════════════════════════════ */
   function _endGame() {
     state.phase = PHASES.GAME_END;
     _stopTimer();
@@ -682,7 +674,7 @@
 
       if (_profile() && typeof _profile().applyEloChange === 'function') {
         _profile().applyEloChange(eloChange);
-        console.log(`%c⚡ ELO تغییر کرد: ${eloChange > 0 ? '+' : ''}${eloChange}`, 'color: #ffd60a; font-weight: bold;');
+        console.log(`%c⚡ ELO: ${eloChange > 0 ? '+' : ''}${eloChange}`, 'color: #ffd60a; font-weight: bold;');
       }
     }
 
@@ -690,7 +682,6 @@
     if (_profile() && typeof _profile().addCoins === 'function') {
       coinsReward = win ? 50 : 10;
       _profile().addCoins(coinsReward);
-
       console.log(`%c💰 +${coinsReward} سکه (${win ? 'برد' : 'باخت'})`, 'color: #ffd60a; font-weight: bold;');
     }
 
@@ -704,8 +695,9 @@
       eloChange,
       coinsReward,
       durationMs: duration,
-      mode: 'ai',
-      aiLevel: state.players[1]?.aiLevel
+      mode: state.mode,                          // 🆕
+      aiLevel: state.players[1]?.aiLevel,
+      tournamentMatch: state.tournamentMatch     // 🆕
     };
 
     _emit('game:ended', result);
@@ -725,13 +717,38 @@
         hokmWon: state.hokmCaller === 0 && win ? 1 : 0,
         eloChange,
         durationMs: duration,
-        mode: 'ai',
+        mode: state.mode,                        // 🆕
         aiLevel: state.players[1]?.aiLevel
       });
     }
 
     if (_storage() && typeof _storage().clearSave === 'function') {
       _storage().clearSave();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // 🆕 اطلاع به تورنمنت
+    // ═══════════════════════════════════════════════════════
+    if (state.mode === 'tournament' && global.HokmTournament) {
+      const matchInfo = state.tournamentMatch;
+      if (matchInfo) {
+        console.log('%c🏆 نتیجه به تورنمنت ارسال شد', 'color: #ffd60a; font-weight: bold;');
+        console.log(`   Match ID: ${matchInfo.matchId}`);
+        console.log(`   نتیجه: ${win ? 'برد' : 'باخت'} (${myScore}-${opponentScore})`);
+
+        try {
+          global.HokmTournament.onMatchEnd({
+            matchId: matchInfo.matchId,
+            win,
+            myScore,
+            opponentScore
+          });
+        } catch (err) {
+          console.error('❌ خطا در onMatchEnd:', err);
+        }
+      } else {
+        console.warn('⚠️ حالت تورنمنت هست ولی tournamentMatch خالیه!');
+      }
     }
 
     if (_ui() && _ui().showGameEnd) {
@@ -768,7 +785,9 @@
       rounds: state.rounds,
       trickCount: state.trickCount,
       timerSpeed: state.timerSpeed,
-      gameStartTime: state.gameStartTime
+      gameStartTime: state.gameStartTime,
+      mode: state.mode,                          // 🆕
+      tournamentMatch: state.tournamentMatch     // 🆕
     };
 
     if (_storage() && typeof _storage().setSave === 'function') {
@@ -795,6 +814,8 @@
     state.trickCount = save.trickCount || 0;
     state.timerSpeed = save.timerSpeed || 'normal';
     state.gameStartTime = save.gameStartTime || Date.now();
+    state.mode = save.mode || 'normal';           // 🆕
+    state.tournamentMatch = save.tournamentMatch || null;   // 🆕
 
     return true;
   }
@@ -822,6 +843,15 @@
       state.playerCount = pc;
       state.timerSpeed = options.timerSpeed || settings.timerSpeed || 'normal';
       const aiLevel = options.aiLevel || settings.aiLevel || 'medium';
+
+      // 🆕 حالت تورنمنت (قبل از ریست، چون توی state باید بمونه)
+      state.mode = options.mode || 'normal';
+      state.tournamentMatch = options.tournamentMatch || null;
+
+      if (state.mode === 'tournament') {
+        console.log('%c🏆 حالت تورنمنت فعال شد', 'color: #ffd60a; font-weight: bold; font-size: 14px;');
+        console.log('   Match:', state.tournamentMatch);
+      }
 
       // ریست کامل
       state.phase = PHASES.IDLE;
@@ -851,7 +881,8 @@
       _emit('phase:changed', { phase: PHASES.DEALING });
       _emit('game:start', {
         players: state.players,
-        playerCount: state.playerCount
+        playerCount: state.playerCount,
+        mode: state.mode                            // 🆕
       });
 
       await _delay(300);
@@ -859,7 +890,7 @@
       if (_audio()) _audio().play('shuffle');
       await _delay(600);
 
-      // 🎯 مرحله ۱: توزیع ۵ کارت اول
+      // مرحله ۱: توزیع ۵ کارت اول
       const deck = _shuffle(_createDeck());
       let deckIndex = 0;
 
@@ -886,11 +917,11 @@
       console.log(`%c🎴 مرحله ۱: ۵ کارت به هر بازیکن (deckIndex: ${deckIndex})`,
         'color: #06d6a0; font-weight: bold;');
 
-      // 🎯 مرحله ۲: توقف ۸ ثانیه‌ای
+      // مرحله ۲: ۸ ثانیه توقف
       _safeToast('👀 ۸ ثانیه...', 'کارت‌هات رو ببین', 'info', 8000);
       await _delay(8000);
 
-      // 🎯 مرحله ۳: حکم‌خوانی
+      // مرحله ۳: حکم‌خوانی
       state.phase = PHASES.HOKM_SELECT;
       const callerIdx = _pickRandomHokmCaller();
       state.hokmCaller = callerIdx;
@@ -901,7 +932,6 @@
         player: state.players[callerIdx]
       });
 
-      // 🔑 مهم: اول deck رو ذخیره کن، بعد autoSelectHokm رو صدا بزن
       state._pendingDeck = deck;
       state._pendingDeckIndex = deckIndex;
 
@@ -909,10 +939,8 @@
         'color: #ffd60a; font-weight: bold;');
 
       if (callerIdx === 0) {
-        // کاربر باید حکم رو انتخاب کنه
         _emit('hokm:waitingForUser', { player: state.players[0] });
       } else {
-        // AI حکم رو انتخاب می‌کنه (await تا race condition نداشته باشیم)
         await _autoSelectHokm(callerIdx);
       }
 
@@ -1031,7 +1059,9 @@
         scores: Object.assign({}, state.scores),
         trickCount: state.trickCount,
         timerRemaining: state.timerRemaining,
-        isPaused: state.isPaused
+        isPaused: state.isPaused,
+        mode: state.mode,                          // 🆕
+        tournamentMatch: state.tournamentMatch     // 🆕
       };
     },
 
@@ -1047,10 +1077,13 @@
     getCurrentPlayer() { return state.currentPlayer; },
     getScores() { return Object.assign({}, state.scores); },
     getPhase() { return state.phase; },
+    getMode() { return state.mode; },                                 // 🆕
+    getTournamentMatch() { return state.tournamentMatch; },           // 🆕
     isMyTurn() { return state.currentPlayer === 0 && state.phase === PHASES.PLAYING; },
     isWaitingForMyHokm() {
       return state.phase === PHASES.HOKM_SELECT && state.hokmCaller === 0;
     },
+    isTournamentMode() { return state.mode === 'tournament'; },       // 🆕
 
     hasSavedGame() {
       return _storage()?.hasSave() || false;
@@ -1087,7 +1120,9 @@
       const allCards = state.players.flatMap(p => p.hand.map(c => c.id));
       const uniqueCards = new Set(allCards);
 
-      console.log('%c═══ GAME DEBUG v6.3.1 ═══', 'color: #ffd60a; font-weight: bold; font-size: 14px;');
+      console.log('%c═══ GAME DEBUG v7.0.0 ═══', 'color: #ffd60a; font-weight: bold; font-size: 14px;');
+      console.log('Mode:', state.mode);
+      console.log('Tournament Match:', state.tournamentMatch);
       console.log('Phase:', state.phase);
       console.log('Hokm:', state.hokm, '(' + (SUIT_NAMES_FA[state.hokm] || '?') + ')');
       console.log('Current Player:', state.currentPlayer);
@@ -1103,6 +1138,6 @@
 
   global.HokmGame = Game;
 
-  console.log('%c🎮 Game logic loaded (v6.3.1 — رفع باگ توزیع)', 'color: #ef476f; font-weight: bold; font-size: 13px;');
+  console.log('%c🎮 Game logic loaded (v7.0.0 — تورنمنت)', 'color: #ef476f; font-weight: bold; font-size: 13px;');
 
 })(typeof window !== 'undefined' ? window : globalThis);
